@@ -25,10 +25,13 @@ input:focus{box-shadow:0 0 0 2px #0a84ff}
 .msg{min-height:24px;margin:16px 4px 0;color:#8e8e93;text-align:center}.msg.ok{color:#30d158}.msg.mal{color:#ff453a}
 .pie{color:#636366;font-size:13px;text-align:center;margin-top:30px}
 .vencido{text-align:center;margin-top:60px}.vencido h1{margin-top:0}
+.fijo{background:#1c1c1e;border-radius:22px;padding:18px 20px;margin-top:22px}.fijo b:first-child{font-size:20px}.fijo p{color:#aeaeb2;margin:6px 0 14px}.fijo p b{color:#f5f5f7}
+a.btn{display:flex;align-items:center;justify-content:center;text-decoration:none}
 [hidden]{display:none!important}
 </style></head>
 <body><main>
   <div class="marca">AURA<small id="carro">Modo invitado</small></div>
+  <div class="fijo" id="fijo" hidden><b id="fijoNom"></b><p>Este es <b>tu enlace permanente</b>. Guárdalo: en Chrome toca ⋮ → <b>Agregar a pantalla principal</b>. Sirve desde cualquier lugar.</p><a class="btn pri" id="app" href="#">Guardar en la app AURA</a></div>
   <section id="ok">
     <h1>¿Qué quieres mandar?</h1>
     <p class="sub">El conductor lo verá en la pantalla y decide si lo usa.</p>
@@ -46,7 +49,7 @@ input:focus{box-shadow:0 0 0 2px #0a84ff}
     <div class="fila"><button class="btn pri" id="enviar" type="button">Mandar a AURA</button></div>
     <p class="msg" id="msg" role="status"></p>
   </section>
-  <section class="vencido" id="mal" hidden><h1>Este código ya no sirve</h1><p class="sub">Pide al conductor que muestre un código nuevo en AURA.</p></section>
+  <section class="vencido" id="mal" hidden><h1>Este código ya no sirve</h1><p class="sub">Pide al conductor un código nuevo de AURA.</p></section>
   <p class="pie">Lo que mandas va cifrado: solo la pantalla de AURA de este carro lo puede leer.</p>
 </main>
 <script>
@@ -54,9 +57,13 @@ input:focus{box-shadow:0 0 0 2px #0a84ff}
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
   var h = new URLSearchParams(location.hash.slice(1));
-  var T = h.get("t") || "", K = h.get("k") || "", E = parseInt(h.get("e"), 10) || 0, N = h.get("n") || "";
-  var valido = /^aura-[A-Za-z0-9_-]{16,40}$/.test(T) && /^[A-Za-z0-9_-]{43}$/.test(K) && E * 1000 > Date.now();
-  if (N) $("carro").textContent = N + " · Modo invitado";
+  var T = h.get("t") || "", K = h.get("k") || "", E = parseInt(h.get("e"), 10) || 0, N = h.get("n") || "", P = h.get("p") === "1", F = (h.get("f") || "").slice(0, 20);
+  var valido = /^aura-[A-Za-z0-9_-]{16,40}$/.test(T) && /^[A-Za-z0-9_-]{43}$/.test(K) && (P || E * 1000 > Date.now());
+  if (P) { E = 0; document.title = "AURA" + (N ? " · " + N : ""); $("de").closest(".nombre").hidden = true; if (F) $("de").value = F;
+    $("fijo").hidden = false; $("fijoNom").textContent = F ? "Hola, " + F : "Tu enlace de AURA";
+    $("app").href = "aura://unir?t=" + encodeURIComponent(T) + "&k=" + encodeURIComponent(K) + "&f=" + encodeURIComponent(F) + "&n=" + encodeURIComponent(N);
+    if (!/Android/i.test(navigator.userAgent)) $("app").hidden = true; }
+  if (N) $("carro").textContent = N + (h.get("p") === "1" ? "" : " · Modo invitado");
   if (!valido) { $("ok").hidden = true; $("mal").hidden = false; return; }
   try { history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
   var tipo = "lugar";
@@ -67,14 +74,14 @@ input:focus{box-shadow:0 0 0 2px #0a84ff}
       $("c-lugar").hidden = tipo !== "lugar"; $("c-cancion").hidden = tipo !== "cancion"; msg("");
     });
   });
-  try { $("de").value = localStorage.getItem("aura-inv-de") || ""; } catch (e) {}
+  if (!P) try { $("de").value = localStorage.getItem("aura-inv-de") || ""; } catch (e) {}
   function msg(t, k) { var m = $("msg"); m.textContent = t || ""; m.className = "msg" + (k ? " " + k : ""); }
   function b64u(buf) { return btoa(String.fromCharCode.apply(null, new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
   function deB64u(s) { s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "="; return Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); }); }
   var llave = crypto.subtle.importKey("raw", deB64u(K), "AES-GCM", false, ["encrypt"]);
   async function mandar(datos) {
-    if (Date.now() > E * 1000) { $("ok").hidden = true; $("mal").hidden = false; return; }
-    var de = $("de").value.trim().slice(0, 24); try { localStorage.setItem("aura-inv-de", de); } catch (e) {}
+    if (E && Date.now() > E * 1000) { $("ok").hidden = true; $("mal").hidden = false; return; }
+    var de = $("de").value.trim().slice(0, 24); if (!P) try { localStorage.setItem("aura-inv-de", de); } catch (e) {}
     datos.de = de; datos.t = Date.now();
     var iv = crypto.getRandomValues(new Uint8Array(12));
     var ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, await llave, new TextEncoder().encode(JSON.stringify(datos)));
