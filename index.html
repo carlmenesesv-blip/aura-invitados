@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000"><meta name="robots" content="noindex">
+<title>AURA · Invitado</title>
+<style>
+@font-face{font-family:Outfit;src:url(outfit.woff2) format("woff2");font-weight:100 900;font-display:swap}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:#000;color:#f5f5f7;font:17px/1.4 Outfit,system-ui,sans-serif}
+main{max-width:480px;margin:0 auto;padding:calc(28px + env(safe-area-inset-top)) 20px calc(28px + env(safe-area-inset-bottom))}
+.marca{font-weight:600;letter-spacing:.28em;font-size:22px}.marca small{display:block;letter-spacing:.02em;font-weight:500;color:#8e8e93;font-size:15px;margin-top:4px}
+h1{font-size:30px;font-weight:600;letter-spacing:-.02em;margin:30px 0 6px}.sub{color:#8e8e93;margin:0 0 22px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#1c1c1e;border-radius:999px;padding:5px;margin-bottom:18px}
+.tabs button{height:48px;border:0;border-radius:999px;background:none;color:#8e8e93;font:inherit;font-weight:600}
+.tabs button.on{background:#f5f5f7;color:#000}
+.card{background:#1c1c1e;border-radius:26px;padding:20px}
+label{display:block;color:#8e8e93;font-size:14px;margin:0 0 8px}
+input{width:100%;height:56px;border:0;border-radius:16px;background:#2c2c2e;color:#f5f5f7;font:inherit;padding:0 16px;outline:none}
+input:focus{box-shadow:0 0 0 2px #0a84ff}
+.fila{display:flex;gap:10px;margin-top:12px}
+.btn{flex:1;height:58px;border:0;border-radius:999px;font:inherit;font-weight:600;font-size:18px;background:#2c2c2e;color:#f5f5f7}
+.btn.pri{background:#f5f5f7;color:#000}.btn:active{transform:scale(.98)}.btn:disabled{opacity:.4}
+.yo{margin-top:12px;width:100%}
+.nombre{margin-top:16px}
+.msg{min-height:24px;margin:16px 4px 0;color:#8e8e93;text-align:center}.msg.ok{color:#30d158}.msg.mal{color:#ff453a}
+.pie{color:#636366;font-size:13px;text-align:center;margin-top:30px}
+.vencido{text-align:center;margin-top:60px}.vencido h1{margin-top:0}
+[hidden]{display:none!important}
+</style></head>
+<body><main>
+  <div class="marca">AURA<small id="carro">Modo invitado</small></div>
+  <section id="ok">
+    <h1>¿Qué quieres mandar?</h1>
+    <p class="sub">El conductor lo verá en la pantalla y decide si lo usa.</p>
+    <div class="tabs" role="tablist"><button class="on" data-t="lugar">Un lugar</button><button data-t="cancion">Una canción</button></div>
+    <div class="card" id="c-lugar">
+      <label for="lugar">Lugar, dirección o enlace de Waze / Google Maps</label>
+      <input id="lugar" placeholder="Ej.: Parque de Orotina" autocomplete="off">
+      <button class="btn yo" id="miUbic" type="button">Mandar mi ubicación actual</button>
+    </div>
+    <div class="card" id="c-cancion" hidden>
+      <label for="cancion">Canción o enlace de Spotify / YouTube</label>
+      <input id="cancion" placeholder="Ej.: Amor Bonito – Aventura" autocomplete="off">
+    </div>
+    <div class="nombre"><label for="de">Tu nombre (opcional)</label><input id="de" maxlength="24" placeholder="Para que sepan quién lo pide" autocomplete="given-name"></div>
+    <div class="fila"><button class="btn pri" id="enviar" type="button">Mandar a AURA</button></div>
+    <p class="msg" id="msg" role="status"></p>
+  </section>
+  <section class="vencido" id="mal" hidden><h1>Este código ya no sirve</h1><p class="sub">Pide al conductor que muestre un código nuevo en AURA.</p></section>
+  <p class="pie">Lo que mandas va cifrado: solo la pantalla de AURA de este carro lo puede leer.</p>
+</main>
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var h = new URLSearchParams(location.hash.slice(1));
+  var T = h.get("t") || "", K = h.get("k") || "", E = parseInt(h.get("e"), 10) || 0, N = h.get("n") || "";
+  var valido = /^aura-[A-Za-z0-9_-]{16,40}$/.test(T) && /^[A-Za-z0-9_-]{43}$/.test(K) && E * 1000 > Date.now();
+  if (N) $("carro").textContent = N + " · Modo invitado";
+  if (!valido) { $("ok").hidden = true; $("mal").hidden = false; return; }
+  try { history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
+  var tipo = "lugar";
+  document.querySelectorAll(".tabs button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      tipo = b.dataset.t;
+      document.querySelectorAll(".tabs button").forEach(function (x) { x.classList.toggle("on", x === b); });
+      $("c-lugar").hidden = tipo !== "lugar"; $("c-cancion").hidden = tipo !== "cancion"; msg("");
+    });
+  });
+  try { $("de").value = localStorage.getItem("aura-inv-de") || ""; } catch (e) {}
+  function msg(t, k) { var m = $("msg"); m.textContent = t || ""; m.className = "msg" + (k ? " " + k : ""); }
+  function b64u(buf) { return btoa(String.fromCharCode.apply(null, new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
+  function deB64u(s) { s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "="; return Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); }); }
+  var llave = crypto.subtle.importKey("raw", deB64u(K), "AES-GCM", false, ["encrypt"]);
+  async function mandar(datos) {
+    if (Date.now() > E * 1000) { $("ok").hidden = true; $("mal").hidden = false; return; }
+    var de = $("de").value.trim().slice(0, 24); try { localStorage.setItem("aura-inv-de", de); } catch (e) {}
+    datos.de = de; datos.t = Date.now();
+    var iv = crypto.getRandomValues(new Uint8Array(12));
+    var ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, await llave, new TextEncoder().encode(JSON.stringify(datos)));
+    var todo = new Uint8Array(12 + ct.byteLength); todo.set(iv, 0); todo.set(new Uint8Array(ct), 12);
+    $("enviar").disabled = true; msg("Mandando…");
+    try {
+      var r = await fetch("https://ntfy.sh/" + T, { method: "POST", body: b64u(todo) });
+      if (!r.ok) throw new Error(r.status);
+      msg("Listo. Ya está en la pantalla de AURA.", "ok");
+      $("lugar").value = ""; $("cancion").value = "";
+    } catch (e) { msg("No se pudo mandar. Revisa tu internet e intenta otra vez.", "mal"); }
+    $("enviar").disabled = false;
+  }
+  $("enviar").addEventListener("click", function () {
+    var x = (tipo === "lugar" ? $("lugar") : $("cancion")).value.trim().slice(0, 300);
+    if (!x) { msg(tipo === "lugar" ? "Escribe un lugar o pega un enlace." : "Escribe una canción o pega un enlace.", "mal"); return; }
+    mandar({ k: tipo, x: x });
+  });
+  $("miUbic").addEventListener("click", function () {
+    if (!navigator.geolocation) { msg("Tu celular no comparte la ubicación desde el navegador.", "mal"); return; }
+    msg("Buscando tu ubicación…");
+    navigator.geolocation.getCurrentPosition(function (p) {
+      mandar({ k: "lugar", x: "Ubicación de " + ($("de").value.trim() || "tu invitado"), lat: +p.coords.latitude.toFixed(6), lon: +p.coords.longitude.toFixed(6) });
+    }, function () { msg("No me diste permiso de ubicación.", "mal"); }, { enableHighAccuracy: true, timeout: 15000 });
+  });
+})();
+</script>
+</body></html>
